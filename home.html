@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .nav .ico{display:none}
+    .subtitle{color:var(--muted);margin-top:-6px;margin-bottom:14px}
+    .cards{display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:12px}
+    .card{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+    .card.warn{background:#fff7ed;border-color:#fed7aa}
+    .card small{display:block;color:var(--muted)}
+    .quick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    .small{font-size:12px;color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center}
+    @media (max-width:980px){ .cards{grid-template-columns:repeat(2,1fr)} .quick{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">MM</div><div class="brand-title">Meu Mercado</div>
+      </div>
+      <nav class="nav">
+        <a class="active" href="home.html">Dashboard</a>
+        <a href="estoque.html">Estoque</a>
+        <a href="vendas.html">Vendas</a>
+        <a href="analytics.html">Relatórios</a>
+        <a href="perfil.html">Configurações</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <h1>Bem-vindo</h1>
+      <div class="subtitle">Resumo do seu mercado hoje</div>
+
+      <!-- Cards (valores preenchidos via JS) -->
+      <section class="cards">
+        <div class="card"><div><small>Vendas Hoje</small><b id="card-today">R$ 0,00</b></div></div>
+        <div class="card"><div><small>Produtos em Estoque</small><b id="card-stock">0</b></div></div>
+        <div class="card"><div><small>Vendas da Semana</small><b id="card-week">R$ 0,00</b></div></div>
+        <div class="card warn"><div><small>Estoque Baixo</small><b id="card-low">0</b></div></div>
+      </section>
+
+      <!-- Ações rápidas -->
+      <section class="section">
+        <div class="row" style="justify-content:space-between">
+          <h3 style="margin:0">Ações Rápidas</h3>
+          <!-- reset removido do dashboard -->
+          <div class="small">Para limpar dados, use: <a href="perfil.html">Configurações</a></div>
+        </div>
+        <div class="quick">
+          <button class="btn green"  onclick="go('estoque.html#add')">Adicionar Produto</button>
+          <button class="btn ghost"  onclick="go('estoque.html')">Ver Estoque</button>
+          <button class="btn orange" onclick="go('vendas.html')">Nova Venda</button>
+        </div>
+      </section>
+
+      <!-- Atividade (mock simples) -->
+      <section class="section">
+        <h3>Atividade Recente</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="card" style="justify-content:space-between"><div>Venda — Coca-Cola 2L<br><span class="small">Há 5 minutos</span></div><b style="color:#16a34a">+ R$ 8,50</b></div>
+          <div class="card" style="justify-content:space-between"><div>Produto Adicionado — Açúcar 1kg<br><span class="small">Há 15 minutos</span></div><span class="small" style="font-weight:700">20 unidades</span></div>
+          <div class="card" style="justify-content:space-between"><div>Estoque Baixo — Leite Integral<br><span class="small">Há 1 hora</span></div><span class="small" style="color:#d97706;font-weight:700">3 restantes</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function go(url){ location.href = url; }
+
+    const KEY_STOCK='mm_stock', KEY_SALES='mm_sales', KEY_PREFS='mm_prefs';
+    const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+
+    const startOfDay = d => { const x=new Date(d); x.setHours(0,0,0,0); return x; };
+    const sameDay = (a,b) => startOfDay(a).getTime()===startOfDay(b).getTime();
+
+    function getJSON(key, def){
+      try{ return JSON.parse(localStorage.getItem(key) || JSON.stringify(def)); }
+      catch{ return def; }
+    }
+
+    function refreshCards(){
+      const sales = getJSON(KEY_SALES, []);
+      const stock = getJSON(KEY_STOCK, []);
+      const prefs = Object.assign({lowStock:5}, getJSON(KEY_PREFS, {}));
+
+      const today = new Date();
+      const weekAgo = new Date(); weekAgo.setDate(today.getDate()-6);
+
+      const todayTotal = sales
+        .filter(s => s && s.dateIso && sameDay(new Date(s.dateIso), today))
+        .reduce((a,s)=> a + (Number(s.total)||0), 0);
+
+      const weekTotal = sales
+        .filter(s => {
+          const d = new Date(s.dateIso);
+          return startOfDay(d) >= startOfDay(weekAgo) && startOfDay(d) <= startOfDay(today);
+        })
+        .reduce((a,s)=> a + (Number(s.total)||0), 0);
+
+      const productsQty = stock.reduce((a,p)=> a + (Number(p.qty)||0), 0);
+      const lowCount = stock.filter(p => (Number(p.qty)||0) <= (Number(prefs.lowStock)||5)).length;
+
+      document.getElementById('card-today').textContent = BRL.format(todayTotal);
+      document.getElementById('card-week').textContent  = BRL.format(weekTotal);
+      document.getElementById('card-stock').textContent = String(productsQty);
+      document.getElementById('card-low').textContent   = String(lowCount);
+    }
+
+    // atualiza no load e quando outras páginas salvarem (evento de storage em outra aba)
+    refreshCards();
+    window.addEventListener('storage', e=>{
+      if([KEY_STOCK,KEY_SALES,KEY_PREFS].includes(e.key)) refreshCards();
+    });
+  </script>
+</body>
+</html>

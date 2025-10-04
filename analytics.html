@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Relatórios</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* extras desta página */
+    .filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn.tab-active{box-shadow:0 0 0 2px rgba(22,163,74,.25) inset}
+    .muted{color:var(--muted)}
+    .cards .card b{font-size:22px}
+
+    /* gráfico de barras simples */
+    .bars{display:grid;grid-auto-flow:column;align-items:end;gap:8px;height:220px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:#fff}
+    .bar{width:28px;background:linear-gradient(180deg,#86efac,#16a34a);border-radius:6px 6px 0 0;position:relative}
+    .bar::after{content:attr(data-label);position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+    .bar small{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:10px;background:#fff;border:1px solid var(--line);padding:2px 4px;border-radius:6px}
+
+    /* tabela de vendas */
+    .table td.nowrap{white-space:nowrap}
+
+    /* sem ícones na sidebar nesta página */
+    .nav .ico{display:none}
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-badge">MM</div><div class="brand-title">Meu Mercado</div></div>
+      <nav class="nav">
+        <a href="home.html">Dashboard</a>
+        <a href="estoque.html">Estoque</a>
+        <a href="vendas.html">Vendas</a>
+        <a class="active" href="analytics.html">Relatórios</a>
+        <a href="perfil.html">Configurações</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <h1>Relatórios</h1>
+
+      <!-- FILTROS -->
+      <section class="section">
+        <div class="filters">
+          <button id="tab-dia" class="btn green tab-active" type="button" onclick="setView('day')">Diário</button>
+          <button id="tab-mes" class="btn ghost" type="button" onclick="setView('month')">Mensal</button>
+
+          <input id="f-dia" class="input" type="date" />
+          <input id="f-mes" class="input" type="month" style="display:none" />
+
+          <span class="muted" id="periodo-legenda"></span>
+          <div style="flex:1"></div>
+          <button class="btn ghost" type="button" onclick="exportCSV()">Exportar CSV</button>
+        </div>
+      </section>
+
+      <!-- MÉTRICAS -->
+      <section class="cards">
+        <div class="card"><div><small>Faturamento</small><b id="m-fat">R$ 0,00</b></div></div>
+        <div class="card"><div><small>Vendas</small><b id="m-count">0</b></div></div>
+        <div class="card"><div><small>Ticket médio</small><b id="m-ticket">R$ 0,00</b></div></div>
+        <div class="card"><div><small>Itens vendidos</small><b id="m-items">0</b></div></div>
+        <div class="card"><div><small>Produto topo</small><b id="m-top">—</b></div></div>
+      </section>
+
+      <!-- GRÁFICO -->
+      <section class="section">
+        <h3 id="grafico-titulo">Vendas por dia</h3>
+        <div id="bars" class="bars">
+          <!-- barras criadas via JS -->
+        </div>
+      </section>
+
+      <!-- LISTA DE VENDAS -->
+      <section class="section">
+        <h3>Vendas do período</h3>
+        <table class="table" id="tabela-vendas">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Itens</th>
+              <th>Forma</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="sales-body">
+            <!-- linhas via JS -->
+          </tbody>
+        </table>
+      </section>
+
+      <!-- NOTIFICAÇÕES / INSIGHTS -->
+      <section class="section">
+        <h3>Notificações e insights</h3>
+        <ul id="insights" class="muted" style="margin:0;padding-left:18px">
+          <!-- itens via JS -->
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    // ===== Fonte de dados: localStorage (gravada na tela de Vendas) =====
+    const KEY = 'mm_sales';
+    const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    // ===== Estado de tela =====
+    let view = 'day'; // 'day' | 'month'
+    const q = new URLSearchParams(location.search);
+    const qsDay = q.get('day'); // usado quando vem da venda finalizada
+
+    // ===== Elementos =====
+    const elDay = document.getElementById('f-dia');
+    const elMonth = document.getElementById('f-mes');
+    const elPeriodo = document.getElementById('periodo-legenda');
+
+    // ===== Inicialização =====
+    (function init(){
+      const todayIso = new Date().toISOString().slice(0,10);
+      elDay.value = qsDay || todayIso;
+
+      const y = new Date().getFullYear();
+      const m = String(new Date().getMonth()+1).padStart(2,'0');
+      elMonth.value = `${y}-${m}`;
+
+      elDay.addEventListener('change', render);
+      elMonth.addEventListener('change', render);
+
+      setView(qsDay ? 'day' : 'day');
+      render();
+    })();
+
+    function setView(v){
+      view = v;
+      document.getElementById('tab-dia').classList.toggle('tab-active', v==='day');
+      document.getElementById('tab-dia').classList.toggle('green', v==='day');
+      document.getElementById('tab-dia').classList.toggle('ghost', v!=='day');
+
+      document.getElementById('tab-mes').classList.toggle('tab-active', v==='month');
+      document.getElementById('tab-mes').classList.toggle('green', v==='month');
+      document.getElementById('tab-mes').classList.toggle('ghost', v!=='month');
+
+      elDay.style.display   = v==='day'   ? '' : 'none';
+      elMonth.style.display = v==='month' ? '' : 'none';
+
+      document.getElementById('grafico-titulo').textContent = v==='day' ? 'Vendas por hora' : 'Vendas por dia';
+      render();
+    }
+
+    // ===== Renderização =====
+    function render(){
+      const all = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const filtered = filterByPeriod(all);
+
+      // métricas
+      const total = filtered.reduce((acc,s)=> acc + s.total, 0);
+      const count = filtered.length;
+      const items = filtered.reduce((acc,s)=> acc + s.items.reduce((a,i)=>a+i.qty,0), 0);
+      const ticket = count ? (total / count) : 0;
+
+      document.getElementById('m-fat').textContent    = BRL.format(total);
+      document.getElementById('m-count').textContent  = String(count);
+      document.getElementById('m-ticket').textContent = BRL.format(ticket);
+      document.getElementById('m-items').textContent  = String(items);
+
+      // produto topo
+      const prodMap = {};
+      filtered.forEach(s => s.items.forEach(i => { prodMap[i.name] = (prodMap[i.name]||0) + i.qty; }));
+      let topName = '—', topQty = 0;
+      Object.entries(prodMap).forEach(([name,qty])=>{ if(qty>topQty){ topQty=qty; topName=name; }});
+      document.getElementById('m-top').textContent = topName;
+
+      // período legenda
+      if (view==='day'){
+        const d = elDay.value;
+        elPeriodo.textContent = d ? `Período: ${formatDate(d)}` : '';
+      } else {
+        const [yy,mm] = (elMonth.value||'').split('-');
+        elPeriodo.textContent = (yy && mm) ? `Período: ${mm}/${yy}` : '';
+      }
+
+      // gráfico
+      drawBars(filtered);
+
+      // tabela
+      renderTable(filtered);
+
+      // insights
+      renderInsights(filtered, {topName, topQty, total, count, items});
+    }
+
+    function filterByPeriod(sales){
+      if (view==='day'){
+        const d = (elDay.value || '').slice(0,10);
+        return sales.filter(s => s.dateIso.slice(0,10) === d);
+      } else {
+        const ym = (elMonth.value || '');
+        return sales.filter(s => s.dateIso.slice(0,7) === ym);
+      }
+    }
+
+    // ===== Gráfico de barras =====
+    function drawBars(sales){
+      const wrap = document.getElementById('bars');
+      wrap.innerHTML = '';
+
+      let buckets = [];
+      if (view==='day'){
+        // 24 horas
+        buckets = Array.from({length:24}, (_,h)=>({label:String(h).padStart(2,'0'), total:0}));
+        sales.forEach(s=>{
+          const h = new Date(s.dateIso).getHours();
+          buckets[h].total += s.total;
+        });
+      } else {
+        // dias do mês selecionado
+        const [yy,mm] = (elMonth.value||'').split('-').map(Number);
+        const lastDay = new Date(yy, mm, 0).getDate();
+        buckets = Array.from({length:lastDay}, (_,i)=>({label:String(i+1).padStart(2,'0'), total:0}));
+        sales.forEach(s=>{
+          const d = Number(s.dateIso.slice(8,10)) - 1;
+          if (buckets[d]) buckets[d].total += s.total;
+        });
+      }
+
+      const max = Math.max(1, ...buckets.map(b=>b.total));
+      buckets.forEach(b=>{
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.height = (b.total / max * 100) + '%';
+        bar.dataset.label = b.label;
+        const tip = document.createElement('small');
+        tip.textContent = b.total ? BRL.format(b.total) : '';
+        bar.appendChild(tip);
+        wrap.appendChild(bar);
+      });
+    }
+
+    // ===== Tabela =====
+    function renderTable(sales){
+      const tbody = document.getElementById('sales-body');
+      tbody.innerHTML = '';
+      sales
+        .sort((a,b)=> new Date(b.dateIso) - new Date(a.dateIso))
+        .forEach(s=>{
+          const tr = document.createElement('tr');
+
+          const d = new Date(s.dateIso);
+          const tdData = document.createElement('td');
+          tdData.className = 'nowrap';
+          tdData.textContent = d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR');
+
+          const tdItens = document.createElement('td');
+          tdItens.textContent = s.items.map(i=>`${i.name} x${i.qty}`).join(' • ');
+
+          const tdForma = document.createElement('td'); tdForma.textContent = s.method;
+          const tdTotal = document.createElement('td'); tdTotal.textContent = BRL.format(s.total);
+
+          [tdData, tdItens, tdForma, tdTotal].forEach(td=>tr.appendChild(td));
+          tbody.appendChild(tr);
+        });
+    }
+
+    // ===== Insights / notificações (mock + regras simples) =====
+    function renderInsights(sales, m){
+      const ul = document.getElementById('insights');
+      ul.innerHTML = '';
+
+      if (!sales.length){
+        addLi(ul, 'Não há vendas no período selecionado.');
+        return;
+      }
+
+      // 1) Aviso de reposição para o produto topo, se quantidade vendida for alta
+      if (m.topQty >= 10){
+        addLi(ul, `Você deveria comprar mais ${m.topName} para o próximo mês, a saída foi alta (${m.topQty} unidades).`);
+      }
+
+      // 2) Picos no período (barra com maior valor)
+      const biggest = Array.from(document.getElementById('bars').children)
+        .map((el,i)=>({i, h:parseFloat(el.style.height)||0, label:el.getAttribute('data-label')}))
+        .sort((a,b)=>b.h - a.h)[0];
+      if (biggest && biggest.h > 0){
+        addLi(ul, `Pico de faturamento no marcador ${view==='day' ? biggest.label + 'h' : 'dia ' + biggest.label}. Considere reforçar equipe/estoque neste horário ou dia.`);
+      }
+
+      // 3) Ticket médio abaixo de alvo
+      const alvo = 25; // mock
+      if (m.count > 3 && m.total/m.count < alvo){
+        addLi(ul, `Ticket médio abaixo de ${BRL.format(alvo)}. Experimente combos ou descontos progressivos para aumentar o valor por venda.`);
+      }
+
+      // 4) Forma de pagamento dominante
+      const methods = {};
+      sales.forEach(s=> methods[s.method] = (methods[s.method]||0)+1 );
+      const topMethod = Object.entries(methods).sort((a,b)=>b[1]-a[1])[0];
+      if (topMethod){
+        addLi(ul, `Forma de pagamento predominante: ${topMethod[0]}. Garanta material e fluxo adequados para este meio.`);
+      }
+    }
+
+    function addLi(ul, text){
+      const li = document.createElement('li'); li.textContent = text; ul.appendChild(li);
+    }
+
+    // ===== Util =====
+    function exportCSV(){
+      const sales = filterByPeriod(JSON.parse(localStorage.getItem(KEY)||'[]'));
+      let csv = 'data,itens,forma,total\n';
+      sales.forEach(s=>{
+        const d = new Date(s.dateIso);
+        const itens = s.items.map(i=>`${i.name} x${i.qty}`).join(' | ');
+        csv += `"${d.toLocaleString('pt-BR')}","${itens}","${s.method}",${s.total}\n`;
+      });
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `relatorio_${view}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function formatDate(iso){ const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+  </script>
+</body>
+</html>

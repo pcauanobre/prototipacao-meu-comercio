@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Vendas</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    .summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46;font-weight:700}
+    .pill.muted{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+    .muted{color:var(--muted)}
+    .mini{font-size:12px;color:var(--muted)}
+    .danger{color:#b91c1c}
+    .ok{color:#065f46}
+    .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .toolbar .input{min-width:220px}
+
+    /* modais */
+    .backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.55);z-index:50;padding:16px}
+    .backdrop.open{display:flex}
+    .modal{width:100%;max-width:640px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 80px rgba(2,6,23,.35);overflow:hidden}
+    .modal header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+    .modal header h3{margin:0}
+    .modal .content{padding:16px}
+    .modal footer{padding:14px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+    .close{background:none;border:none;font-size:22px;color:#6b7280;cursor:pointer}
+    .nav .ico{display:none}
+    .disabled{opacity:.6;pointer-events:none}
+    .qty{width:110px}
+    .add-col{width:220px}
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-badge">MM</div><div class="brand-title">Meu Mercado</div></div>
+      <nav class="nav">
+        <a href="home.html">Dashboard</a>
+        <a href="estoque.html">Estoque</a>
+        <a class="active" href="vendas.html">Vendas</a>
+        <a href="analytics.html">Relatórios</a>
+        <a href="perfil.html">Configurações</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <h1>Vendas</h1>
+
+      <!-- Ações + Resumo -->
+      <section class="section" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div class="actions">
+          <button id="btn-finish" class="btn orange" onclick="openModal('checkout')">Finalizar</button>
+          <button class="btn ghost" onclick="openModal('clear')">Limpar</button>
+        </div>
+        <div class="summary">
+          <span id="sum-items" class="pill muted">Itens: 0</span>
+          <span id="sum-total" class="pill">Total: R$ 0,00</span>
+        </div>
+      </section>
+
+      <!-- Catálogo (Estoque) -->
+      <section class="section">
+        <div class="toolbar" style="margin-bottom:10px">
+          <h3 style="margin:0">Produtos do estoque</h3>
+          <div style="flex:1"></div>
+          <input id="s-busca" class="input" placeholder="Buscar produto..." oninput="renderProducts()"/>
+          <label class="mini" style="display:flex;align-items:center;gap:6px">
+            <input id="s-only" type="checkbox" onchange="renderProducts()"> Apenas com saldo
+          </label>
+        </div>
+        <table class="table">
+          <thead>
+            <tr><th>Produto</th><th>Disponível</th><th>Preço</th><th class="add-col">Adicionar</th></tr>
+          </thead>
+          <tbody id="stock-body"></tbody>
+        </table>
+        <div class="mini" style="margin-top:8px">
+          Regras: só é permitido vender até o máximo disponível. O estoque é abatido somente ao confirmar a venda.
+        </div>
+      </section>
+
+      <!-- Carrinho -->
+      <section class="section">
+        <h3>Carrinho</h3>
+        <table class="table">
+          <thead>
+            <tr><th>Produto</th><th>Qtd</th><th>Disponível</th><th>Preço</th><th>Total</th><th style="width:140px">Ações</th></tr>
+          </thead>
+          <tbody id="cart-body"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Remover item -->
+  <div id="modal-remove" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+    <div class="modal">
+      <header>
+        <h3 id="remove-title">Remover item</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('remove')">&times;</button>
+      </header>
+      <div class="content">
+        <p class="muted">Tem certeza que deseja remover <b id="remove-name">este item</b> do carrinho?</p>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('remove')">Cancelar</button>
+        <button class="btn orange" type="button" onclick="confirmRemove()">Remover</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal: Limpar carrinho -->
+  <div id="modal-clear" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+    <div class="modal">
+      <header>
+        <h3 id="clear-title">Limpar carrinho</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('clear')">&times;</button>
+      </header>
+      <div class="content">
+        <p class="muted">Isto removerá todos os itens do carrinho.</p>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('clear')">Cancelar</button>
+        <button class="btn orange" type="button" onclick="confirmClear()">Limpar</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal: Finalizar venda -->
+  <div id="modal-checkout" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+    <div class="modal">
+      <header>
+        <h3 id="checkout-title">Finalizar venda</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('checkout')">&times;</button>
+      </header>
+      <div class="content">
+        <div id="checkout-list"></div>
+        <div style="height:1px;background:var(--line);margin:10px 0"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <label class="mini">Forma de pagamento</label><br/>
+            <select id="pay-method" class="input" style="width:220px">
+              <option>Dinheiro</option>
+              <option>Cartão</option>
+              <option>Pix</option>
+            </select>
+          </div>
+          <div class="pill" id="checkout-total">Total: R$ 0,00</div>
+        </div>
+        <div id="checkout-warn" class="mini danger" style="margin-top:8px;display:none">
+          Há itens acima do estoque. Ajuste as quantidades para continuar.
+        </div>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('checkout')">Cancelar</button>
+        <button id="btn-confirm" class="btn green" type="button" onclick="confirmCheckout()">Confirmar venda</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal: Venda finalizada -->
+  <div id="modal-success" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="success-title">
+    <div class="modal">
+      <header>
+        <h3 id="success-title">Venda finalizada</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('success')">&times;</button>
+      </header>
+      <div class="content">
+        <p id="success-info" class="muted"></p>
+      </div>
+      <footer>
+        <button class="btn ghost"  type="button" onclick="closeModal('success')">Fechar</button>
+        <button class="btn orange" type="button" onclick="goReportsForToday()">Ir para Relatórios</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // ===== chaves de armazenamento =====
+    const KEY_STOCK = 'mm_stock';
+    const KEY_SALES = 'mm_sales';
+
+    // ===== estado =====
+    let stock = loadStock();
+    let cart  = [];
+    let removeTarget = null;
+
+    const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    const priceFmt = n => BRL.format(n||0);
+
+    // ===== utils =====
+    function uid(){ return (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id_'+Math.random().toString(36).slice(2); }
+    function loadStock(){ try{ return JSON.parse(localStorage.getItem(KEY_STOCK)||'[]'); }catch{ return []; } }
+    function saveStock(){ localStorage.setItem(KEY_STOCK, JSON.stringify(stock)); }
+    function findStockById(id){ return stock.find(p=>p.id===id); }
+    function inCartQty(productId){ return cart.filter(i=>i.productId===productId).reduce((a,b)=>a+b.qty,0); }
+
+    // ===== UI helpers =====
+    function td(text, cls=''){ const c=document.createElement('td'); c.textContent=text; if(cls) c.className=cls; return c; }
+    function openModal(k){ document.getElementById('modal-'+k).classList.add('open'); if(k==='checkout') buildCheckout(); }
+    function closeModal(k){ document.getElementById('modal-'+k).classList.remove('open'); }
+
+    // ===== render catálogo (estoque) =====
+    function renderProducts(){
+      const body = document.getElementById('stock-body');
+      body.innerHTML = '';
+      const q = (document.getElementById('s-busca').value||'').toLowerCase();
+      const only = document.getElementById('s-only').checked;
+
+      stock
+        .filter(p => p.name.toLowerCase().includes(q))
+        .forEach(p=>{
+          const available = Math.max(0, p.qty - inCartQty(p.id));
+          if(only && available<=0) return;
+
+          const tr = document.createElement('tr');
+          tr.appendChild(td(p.name));
+          tr.appendChild(td(String(available), available>0?'ok':'danger'));
+          tr.appendChild(td(priceFmt(p.price)));
+
+          const addTd = document.createElement('td');
+          const qty = document.createElement('input');
+          qty.type='number'; qty.min='1'; qty.step='1'; qty.value='1'; qty.className='input qty';
+          qty.max = String(available);
+          if(available<=0){ qty.disabled = true; }
+          const add = document.createElement('button');
+          add.className = 'btn green';
+          add.textContent = 'Adicionar';
+          add.onclick = ()=> addFromStock(p.id, Number(qty.value||1));
+          if(available<=0) add.classList.add('disabled');
+
+          addTd.append(qty, add);
+          tr.appendChild(addTd);
+          body.appendChild(tr);
+        });
+    }
+
+    function addFromStock(productId, qty){
+      const prod = findStockById(productId);
+      if(!prod){ alert('Produto inválido.'); return; }
+      qty = Math.max(1, Number(qty)||1);
+
+      const remaining = prod.qty - inCartQty(productId);
+      if(qty > remaining){
+        alert('Quantidade indisponível. Máximo atual: '+remaining);
+        return;
+      }
+
+      const existing = cart.find(i=>i.productId===productId);
+      if(existing){ existing.qty += qty; }
+      else { cart.push({ id:uid(), productId:productId, name:prod.name, price:prod.price, qty }); }
+
+      renderCart();
+      renderProducts();
+    }
+
+    // ===== render carrinho =====
+    function renderCart(){
+      const body = document.getElementById('cart-body');
+      body.innerHTML = '';
+      let items=0,total=0, anyInvalid=false;
+
+      cart.forEach(it=>{
+        const prod = findStockById(it.productId);
+        const available = prod ? prod.qty : 0;
+        const over = it.qty > available;
+
+        const tr = document.createElement('tr');
+        tr.appendChild(td(it.name));
+        tr.appendChild(td(String(it.qty) + (over?' *':''), over?'danger':''));
+        tr.appendChild(td(String(available)));
+        tr.appendChild(td(priceFmt(it.price)));
+        tr.appendChild(td(priceFmt(it.qty*it.price)));
+
+        const actions = document.createElement('td');
+        const rm = document.createElement('button');
+        rm.className='btn ghost';
+        rm.textContent='Remover';
+        rm.onclick=()=>askRemove(it);
+        actions.appendChild(rm);
+        tr.appendChild(actions);
+
+        if(over) anyInvalid = true;
+        items += it.qty;
+        total += it.qty * it.price;
+
+        body.appendChild(tr);
+      });
+
+      document.getElementById('sum-items').textContent = 'Itens: '+items;
+      document.getElementById('sum-total').textContent = 'Total: '+priceFmt(total);
+      document.getElementById('btn-finish').classList.toggle('disabled', cart.length===0 || anyInvalid);
+    }
+
+    // ===== remover / limpar =====
+    function askRemove(item){
+      removeTarget = item;
+      document.getElementById('remove-name').textContent = item.name;
+      openModal('remove');
+    }
+    function confirmRemove(){
+      if(!removeTarget) return;
+      cart = cart.filter(i=>i.id!==removeTarget.id);
+      removeTarget = null;
+      closeModal('remove');
+      renderCart();
+      renderProducts();
+    }
+    function confirmClear(){
+      cart = [];
+      closeModal('clear');
+      renderCart();
+      renderProducts();
+    }
+
+    // ===== checkout =====
+    function buildCheckout(){
+      const wrap = document.getElementById('checkout-list');
+      wrap.innerHTML = cart.length ? '' : '<p class="muted">Seu carrinho está vazio.</p>';
+
+      let total=0, anyInvalid=false;
+      cart.forEach(it=>{
+        const prod = findStockById(it.productId);
+        const available = prod ? prod.qty : 0;
+        const over = it.qty > available;
+        total += it.qty * it.price;
+
+        const row = document.createElement('div');
+        row.style.display='grid';
+        row.style.gridTemplateColumns='1fr 100px 120px 120px';
+        row.style.gap='10px';
+        row.style.margin='6px 0';
+        row.innerHTML =
+          `<div>${it.name}</div>
+           <div class="${over?'danger':'muted'}">x${it.qty}</div>
+           <div class="muted">Disp.: ${available}</div>
+           <div style="text-align:right"><b>${priceFmt(it.qty*it.price)}</b></div>`;
+        wrap.appendChild(row);
+
+        if(over) anyInvalid=true;
+      });
+
+      document.getElementById('checkout-total').textContent = 'Total: '+priceFmt(total);
+      document.getElementById('checkout-warn').style.display = anyInvalid ? 'block' : 'none';
+      document.getElementById('btn-confirm').classList.toggle('disabled', anyInvalid || cart.length===0);
+    }
+
+    function confirmCheckout(){
+      // revalida
+      for(const it of cart){
+        const prod = findStockById(it.productId);
+        const available = prod ? prod.qty : 0;
+        if(it.qty > available){
+          alert(`Quantidade de "${it.name}" excede o estoque (${available}).`);
+          buildCheckout();
+          return;
+        }
+      }
+      // abate do estoque
+      cart.forEach(it=>{
+        const prod = findStockById(it.productId);
+        if(prod){ prod.qty -= it.qty; if(prod.qty<0) prod.qty=0; }
+      });
+      saveStock();
+
+      // registra venda
+      const total = cart.reduce((a,i)=>a+i.qty*i.price,0);
+      const method = document.getElementById('pay-method').value;
+      const sale = {
+        id: uid(),
+        dateIso: new Date().toISOString(),
+        items: cart.map(i=>({productId:i.productId, name:i.name, qty:i.qty, price:i.price})),
+        total, method
+      };
+      const all = JSON.parse(localStorage.getItem(KEY_SALES) || '[]');
+      all.push(sale);
+      localStorage.setItem(KEY_SALES, JSON.stringify(all));
+
+      // limpa carrinho e atualiza catálogo
+      cart = [];
+      renderCart();
+      renderProducts();
+      closeModal('checkout');
+
+      const d = new Date(sale.dateIso);
+      document.getElementById('success-info').textContent =
+        `Total: ${priceFmt(sale.total)} — Pagamento: ${sale.method} — Data: ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR')}`;
+      openModal('success');
+    }
+
+    // ===== relatórios =====
+    function goReportsForToday(){
+      const today = new Date().toISOString().slice(0,10);
+      location.href = 'analytics.html?day=' + today;
+    }
+
+    // ===== boot =====
+    renderProducts();
+    renderCart();
+  </script>
+</body>
+</html>
+2

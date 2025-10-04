@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="center-screen">
+    <div class="card-login" aria-labelledby="login-title">
+      <header><h1 id="login-title">Login</h1></header>
+      <div class="body">
+        <form>
+          <label class="small">CPF</label>
+          <input class="input" placeholder="000.000.000-00" />
+
+          <div style="height:10px"></div>
+
+          <label class="small">Senha</label>
+          <input class="input" type="password" placeholder="••••••" />
+
+          <div style="height:12px"></div>
+          <button class="btn green" type="button" style="width:100%" onclick="go('home.html')">Entrar</button>
+
+          <div class="small" style="margin-top:8px">
+            <a href="#" onclick="toast('Envio de recuperação (mock)');return false;">Esqueci minha senha</a> •
+            <a href="#" onclick="toast('Cadastro via popup (mock)');return false;">Cadastre-se</a>
+          </div>
+        </form>
+      </div>
+      <div class="footer">Protótipo — sem backend</div>
+    </div>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

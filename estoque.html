@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Estoque</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ===== extras desta página ===== */
+    .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .toolbar .input{min-width:220px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:14px}
+    .p-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+    .p-thumb{aspect-ratio:16/10;background:#f3f4f6;object-fit:cover;width:100%;cursor:pointer}
+    .p-body{padding:12px;display:flex;flex-direction:column;gap:6px}
+    .p-name{font-weight:700;cursor:pointer}
+    .p-meta{display:flex;justify-content:space-between;align-items:center}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;font-size:12px;border-radius:999px;border:1px solid #bbf7d0;background:#ecfdf5;color:#065f46}
+    .chip.warn{border-color:#fed7aa;background:#fff7ed;color:#92400e}
+    .p-actions{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);margin-top:auto}
+    .btn.sm{padding:8px 10px;font-weight:600}
+
+    /* modais (mesmo padrão usado nas outras páginas) */
+    .backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.55);z-index:50;padding:16px}
+    .backdrop.open{display:flex}
+    .modal{width:100%;max-width:620px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 80px rgba(2,6,23,.35);overflow:hidden}
+    .modal header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+    .modal header h3{margin:0}
+    .modal .content{padding:16px}
+    .modal footer{padding:14px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+    .close{background:none;border:none;font-size:22px;color:#6b7280;cursor:pointer}
+    .grid-form{display:grid;gap:10px;grid-template-columns:2fr 1fr 1fr}
+    .grid-form .input{height:42px}
+    .muted{color:var(--muted)}
+    .preview{width:100%;max-height:260px;object-fit:cover;border:1px solid var(--line);border-radius:10px}
+    .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .nav .ico{display:none} /* sem ícones/emoji na sidebar */
+    @media (max-width:1100px){ .grid{grid-template-columns:repeat(2,minmax(230px,1fr))} }
+    @media (max-width:760px){ .grid{grid-template-columns:1fr} .grid-form{grid-template-columns:1fr 1fr} }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-badge">MM</div><div class="brand-title">Meu Mercado</div></div>
+      <nav class="nav">
+        <a href="home.html">Dashboard</a>
+        <a class="active" href="estoque.html">Estoque</a>
+        <a href="vendas.html">Vendas</a>
+        <a href="analytics.html">Relatórios</a>
+        <a href="perfil.html">Configurações</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <h1>Estoque</h1>
+
+      <!-- TOOLBAR -->
+      <section class="section">
+        <div class="toolbar">
+          <button class="btn green"  onclick="openModal('add')">Adicionar produto</button>
+          <button class="btn ghost"  onclick="openModal('import')">Importar CSV</button>
+          <div style="flex:1"></div>
+          <input id="f-busca" class="input" placeholder="Buscar por nome" oninput="render()" />
+          <select id="f-filtro" class="input" style="max-width:180px" onchange="render()">
+            <option value="">Todos</option>
+            <option value="baixo">Apenas baixo estoque</option>
+            <option value="ok">Apenas com estoque</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- GRID DE PRODUTOS -->
+      <section class="section">
+        <h3>Produtos</h3>
+        <div id="grid" class="grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: ADICIONAR -->
+  <div id="modal-add" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <div class="modal">
+      <header>
+        <h3 id="add-title">Novo produto</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('add')">&times;</button>
+      </header>
+      <div class="content">
+        <form id="form-add" onsubmit="submitAdd(event)">
+          <div class="grid-form">
+            <input id="a-nome"  class="input" placeholder="Nome do produto" required />
+            <input id="a-qtd"   class="input" type="number" min="0" step="1" placeholder="Qtd" required />
+            <input id="a-preco" class="input" inputmode="decimal" placeholder="Preço (ex: 9,90)" required />
+          </div>
+          <div class="pair">
+            <input id="a-categoria" class="input" placeholder="Categoria (opcional)" />
+            <div style="display:flex;gap:8px">
+              <input id="a-img" class="input" placeholder="URL da imagem (opcional)" />
+              <button type="button" class="btn ghost" onclick="gerarImagem('#a-img','#a-nome')">Gerar imagem</button>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:6px">A imagem usa a API Foodish com fallbacks de comida.</div>
+        </form>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('add')">Cancelar</button>
+        <button class="btn green" type="button" onclick="document.getElementById('form-add').requestSubmit()">Adicionar</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALHES -->
+  <div id="modal-view" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="view-title">
+    <div class="modal">
+      <header>
+        <h3 id="view-title">Detalhes do produto</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('view')">&times;</button>
+      </header>
+      <div class="content">
+        <img id="v-img" class="preview" alt="Imagem do produto" />
+        <div class="pair" style="margin-top:10px">
+          <div>
+            <div class="muted">Nome</div>
+            <div id="v-nome" style="font-weight:700"></div>
+          </div>
+          <div>
+            <div class="muted">Categoria</div>
+            <div id="v-cat">—</div>
+          </div>
+        </div>
+        <div class="pair" style="margin-top:10px">
+          <div>
+            <div class="muted">Preço</div>
+            <div id="v-preco"></div>
+          </div>
+          <div>
+            <div class="muted">Quantidade</div>
+            <div id="v-qtd"></div>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('view')">Fechar</button>
+        <button class="btn green" type="button" onclick="openEdit(currentId)">Editar</button>
+        <button class="btn orange" type="button" onclick="openRepor(currentId)">Repor</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR -->
+  <div id="modal-edit" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal">
+      <header>
+        <h3 id="edit-title">Editar produto</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('edit')">&times;</button>
+      </header>
+      <div class="content">
+        <form id="form-edit" onsubmit="submitEdit(event)">
+          <div class="grid-form">
+            <input id="e-nome"  class="input" required />
+            <input id="e-qtd"   class="input" type="number" min="0" step="1" required />
+            <input id="e-preco" class="input" inputmode="decimal" required />
+          </div>
+          <div class="pair">
+            <input id="e-categoria" class="input" />
+            <div style="display:flex;gap:8px">
+              <input id="e-img" class="input" />
+              <button type="button" class="btn ghost" onclick="gerarImagem('#e-img','#e-nome')">Gerar imagem</button>
+            </div>
+          </div>
+          <div style="margin-top:10px"><img id="e-preview" class="preview" alt="Prévia"/></div>
+        </form>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('edit')">Cancelar</button>
+        <button class="btn green" type="button" onclick="document.getElementById('form-edit').requestSubmit()">Salvar</button>
+        <button class="btn orange" type="button" onclick="openRemove(currentId)">Remover</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: REPOR -->
+  <div id="modal-repor" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="repor-title">
+    <div class="modal">
+      <header>
+        <h3 id="repor-title">Repor estoque</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('repor')">&times;</button>
+      </header>
+      <div class="content">
+        <form id="form-repor" onsubmit="submitRepor(event)">
+          <div class="pair">
+            <input id="r-qtd" class="input" type="number" min="1" step="1" placeholder="Quantidade a adicionar" required />
+            <input id="r-alvo" class="input" disabled />
+          </div>
+          <div class="muted" style="margin-top:6px">A quantidade será somada ao estoque atual.</div>
+        </form>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('repor')">Cancelar</button>
+        <button class="btn green" type="button" onclick="document.getElementById('form-repor').requestSubmit()">Confirmar</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: REMOVER -->
+  <div id="modal-remove" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+    <div class="modal">
+      <header>
+        <h3 id="remove-title">Remover produto</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('remove')">&times;</button>
+      </header>
+      <div class="content">
+        <p class="muted">Confirma remover <b id="rm-nome">este item</b> do estoque?</p>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('remove')">Cancelar</button>
+        <button class="btn orange" type="button" onclick="confirmRemove()">Remover</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR (mock) -->
+  <div id="modal-import" class="backdrop" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <div class="modal">
+      <header>
+        <h3 id="import-title">Importar planilha (CSV)</h3>
+        <button class="close" aria-label="Fechar" onclick="closeModal('import')">&times;</button>
+      </header>
+      <div class="content">
+        <input id="csv-file" class="input" type="file" accept=".csv" />
+        <div class="muted" style="margin-top:6px">Exemplo de colunas: nome, quantidade, preco, categoria.</div>
+      </div>
+      <footer>
+        <button class="btn ghost" type="button" onclick="closeModal('import')">Fechar</button>
+        <button class="btn green" type="button" onclick="mockImport()">Importar</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // ========= Estado =========
+    const KEY = 'mm_stock';
+    const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    let products = load();
+    let currentId = null;
+
+    // ========= Helpers =========
+    function uid(){ return (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id_'+Math.random().toString(36).slice(2); }
+    function parsePrice(v){ if(!v) return 0; v = String(v).replace(/\./g,'').replace(',','.'); return Number(v)||0; }
+    function save(){ localStorage.setItem(KEY, JSON.stringify(products)); }
+    function load(){
+      const d = localStorage.getItem(KEY);
+      if(d) return JSON.parse(d);
+      // seed inicial (sem imagem -> carregaremos via Foodish na primeira renderização)
+      return [
+        {id:uid(), name:'Arroz 5kg',   qty:12, price:24.90, category:'Mercearia', img:''},
+        {id:uid(), name:'Feijão 1kg',  qty:30, price: 8.50, category:'Mercearia', img:''},
+        {id:uid(), name:'Óleo 900ml',  qty: 8, price: 7.99, category:'Mercearia', img:''},
+        {id:uid(), name:'Leite 1L',    qty: 4, price: 4.99, category:'Laticínios', img:''},
+      ];
+    }
+
+    // ====== IMAGENS: Foodish + fallbacks ======
+    function pickFoodishCategory(name=''){
+      const s = name.toLowerCase();
+      if (s.includes('arroz') || s.includes('rice')) return 'rice';
+      if (s.includes('massa') || s.includes('mac') || s.includes('pasta')) return 'pasta';
+      if (s.includes('pizza')) return 'pizza';
+      if (s.includes('hamb') || s.includes('burger')) return 'burger';
+      if (s.includes('doce') || s.includes('sobremesa') || s.includes('dessert')) return 'dessert';
+      if (s.includes('frango') || s.includes('butter')) return 'butter-chicken';
+      if (s.includes('samosa')) return 'samosa';
+      if (s.includes('dosa')) return 'dosa';
+      if (s.includes('idli') || s.includes('idly')) return 'idly';
+      if (s.includes('biryani')) return 'biryani';
+      return ''; // aleatório
+    }
+    function randomFoodFallback(name='food', seed=Date.now()){
+      const encoded = encodeURIComponent(name+'-food');
+      const list = [
+        `https://loremflickr.com/400/260/food,groceries?lock=${seed}`,
+        `https://source.unsplash.com/400x260/?food,groceries`,
+        `https://picsum.photos/seed/${encoded}/400/260`
+      ];
+      return list[Math.floor(Math.random()*list.length)];
+    }
+    async function fetchFoodishUrl(cat){
+      const endpoint = cat ? `https://foodish-api.com/api/images/${cat}` : `https://foodish-api.com/api/`;
+      const r = await fetch(endpoint, {cache:'no-store'});
+      if (!r.ok) throw new Error('foodish error');
+      const j = await r.json();
+      return j.image || null;
+    }
+    async function loadFoodishInto(imgEl, prod, {persist=true} = {}){
+      try{
+        const cat = pickFoodishCategory(prod.name);
+        const url = await fetchFoodishUrl(cat);
+        if (url){
+          imgEl.src = url;
+          if (persist){
+            const p = products.find(x=>x.id===prod.id);
+            if (p){ p.img = url; save(); }
+          }
+          return;
+        }
+      }catch(e){ /* ignora e cai no fallback */ }
+      imgEl.src = randomFoodFallback(prod.name);
+    }
+    function setProductImage(imgEl, prod){
+      if (prod.img){
+        imgEl.src = prod.img;
+      } else {
+        // placeholder inicial enquanto busca
+        imgEl.src = `https://loremflickr.com/400/260/food?lock=${encodeURIComponent(prod.id)}`;
+        loadFoodishInto(imgEl, prod);
+      }
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = randomFoodFallback(prod.name);
+      };
+    }
+
+    // ========= Renderização =========
+    function render(){
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+
+      const search = (document.getElementById('f-busca').value || '').toLowerCase();
+      const filtro = document.getElementById('f-filtro').value;
+
+      products
+        .filter(p => p.name.toLowerCase().includes(search))
+        .filter(p => filtro==='' ||
+                     (filtro==='baixo' && p.qty<=5) ||
+                     (filtro==='ok' && p.qty>5))
+        .forEach(p=>{
+          const card = document.createElement('div'); card.className='p-card';
+
+          const img = document.createElement('img');
+          img.className='p-thumb';
+          img.alt = p.name;
+          img.onclick = ()=> openView(p.id);
+          setProductImage(img, p);
+
+          const body = document.createElement('div'); body.className='p-body';
+          const name = document.createElement('div'); name.className='p-name'; name.textContent=p.name; name.onclick = ()=> openView(p.id);
+          const meta = document.createElement('div'); meta.className='p-meta';
+          const preco = document.createElement('div'); preco.textContent = BRL.format(p.price);
+          const chip = document.createElement('span'); chip.className = 'chip'+(p.qty<=5?' warn':''); chip.textContent = p.qty<=5 ? `Baixo • ${p.qty}` : `Estoque • ${p.qty}`;
+          meta.append(preco, chip);
+
+          const actions = document.createElement('div'); actions.className='p-actions';
+          const b1 = btn('ghost sm','Detalhes', ()=>openView(p.id));
+          const b2 = btn('green sm','Editar',   ()=>openEdit(p.id));
+          const b3 = btn('orange sm','Repor',   ()=>openRepor(p.id));
+          const b4 = btn('ghost sm','Remover',  ()=>openRemove(p.id));
+          actions.append(b1,b2,b3,b4);
+
+          body.append(name, meta);
+          card.append(img, body, actions);
+          grid.appendChild(card);
+        });
+
+      save();
+    }
+    function btn(cls, text, on){ const b=document.createElement('button'); b.className='btn '+cls; b.textContent=text; b.onclick=on; return b; }
+
+    // ========= Modais util =========
+    function openModal(k){ document.getElementById('modal-'+k).classList.add('open'); }
+    function closeModal(k){ document.getElementById('modal-'+k).classList.remove('open'); }
+
+    // ========= Adicionar =========
+    function submitAdd(e){
+      e.preventDefault();
+      const nome  = document.getElementById('a-nome').value.trim();
+      const qtd   = Math.max(0, Number(document.getElementById('a-qtd').value));
+      const preco = parsePrice(document.getElementById('a-preco').value);
+      const cat   = document.getElementById('a-categoria').value.trim();
+      let img     = document.getElementById('a-img').value.trim(); // se vier vazio, será buscado dinamicamente
+      products.push({id:uid(), name:nome, qty:qtd, price:preco, category:cat, img});
+      e.target.reset();
+      closeModal('add');
+      render();
+    }
+
+    // ========= Detalhes =========
+    function openView(id){
+      currentId = id;
+      const p = products.find(x=>x.id===id); if(!p) return;
+      document.getElementById('view-title').textContent = 'Detalhes — ' + p.name;
+      setProductImage(document.getElementById('v-img'), p);
+      document.getElementById('v-nome').textContent = p.name;
+      document.getElementById('v-preco').textContent= BRL.format(p.price);
+      document.getElementById('v-qtd').textContent  = String(p.qty);
+      document.getElementById('v-cat').textContent  = p.category || '—';
+      openModal('view');
+    }
+
+    // ========= Editar =========
+    function openEdit(id){
+      currentId = id;
+      const p = products.find(x=>x.id===id); if(!p) return;
+      document.getElementById('e-nome').value = p.name;
+      document.getElementById('e-qtd').value  = p.qty;
+      document.getElementById('e-preco').value= String(p.price).replace('.',',');
+      document.getElementById('e-categoria').value = p.category || '';
+      document.getElementById('e-img').value  = p.img || '';
+      setProductImage(document.getElementById('e-preview'), p);
+      closeModal('view');
+      openModal('edit');
+    }
+    function submitEdit(e){
+      e.preventDefault();
+      const p = products.find(x=>x.id===currentId); if(!p) return;
+      p.name  = document.getElementById('e-nome').value.trim();
+      p.qty   = Math.max(0, Number(document.getElementById('e-qtd').value));
+      p.price = parsePrice(document.getElementById('e-preco').value);
+      p.category = document.getElementById('e-categoria').value.trim();
+      p.img   = document.getElementById('e-img').value.trim() || p.img || '';
+      document.getElementById('e-preview').src = p.img || randomFoodFallback(p.name);
+      closeModal('edit');
+      render();
+    }
+
+    // ========= Repor =========
+    function openRepor(id){
+      currentId = id;
+      const p = products.find(x=>x.id===id); if(!p) return;
+      document.getElementById('r-qtd').value = '';
+      document.getElementById('r-alvo').value = p.name + ' — atual: ' + p.qty;
+      closeModal('view');
+      openModal('repor');
+    }
+    function submitRepor(e){
+      e.preventDefault();
+      const p = products.find(x=>x.id===currentId); if(!p) return;
+      const add = Math.max(1, Number(document.getElementById('r-qtd').value));
+      p.qty += add;
+      closeModal('repor');
+      render();
+    }
+
+    // ========= Remover =========
+    function openRemove(id){
+      currentId = id;
+      const p = products.find(x=>x.id===id); if(!p) return;
+      document.getElementById('rm-nome').textContent = p.name;
+      closeModal('edit');
+      openModal('remove');
+    }
+    function confirmRemove(){
+      products = products.filter(x=>x.id!==currentId);
+      currentId = null;
+      closeModal('remove');
+      render();
+    }
+
+    // ========= Importar (mock) =========
+    function mockImport(){
+      const input = document.getElementById('csv-file');
+      if (!input.files.length){ alert('Selecione um arquivo CSV.'); return; }
+      closeModal('import');
+      products.push({id:uid(), name:'Produto importado', qty:10, price:9.90, category:'Importado', img:''});
+      render();
+    }
+
+    // ========= Gerar imagem manual =========
+    async function gerarImagem(selector, nameSelector){
+      const input = document.querySelector(selector);
+      const name  = document.querySelector(nameSelector).value || 'food';
+      try{
+        const cat = pickFoodishCategory(name);
+        const url = await fetchFoodishUrl(cat);
+        input.value = url || randomFoodFallback(name);
+      }catch{
+        input.value = randomFoodFallback(name);
+      }
+    }
+
+    // boot
+    render();
+  </script>
+</body>
+</html>

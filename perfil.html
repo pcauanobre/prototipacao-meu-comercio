@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Mercado — Configurações</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .nav .ico{display:none}
+    .grid{display:grid;gap:10px}
+    .g2{grid-template-columns:1fr 1fr}
+    .section-title{font-weight:700;margin:6px 0}
+    .muted{color:var(--muted)}
+    @media (max-width:860px){ .g2{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-badge">MM</div><div class="brand-title">Meu Mercado</div></div>
+      <nav class="nav">
+        <a href="home.html">Dashboard</a>
+        <a href="estoque.html">Estoque</a>
+        <a href="vendas.html">Vendas</a>
+        <a href="analytics.html">Relatórios</a>
+        <a class="active" href="perfil.html">Configurações</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <h1>Configurações</h1>
+
+      <!-- Perfil (mock simples) -->
+      <section class="section" style="max-width:740px">
+        <div class="section-title">Perfil</div>
+        <div class="grid g2">
+          <input id="pf-nome" class="input" placeholder="Nome" value="Comerciante Exemplo" />
+          <input id="pf-cpf"  class="input" placeholder="CPF (000.000.000-00)" value="000.000.000-00" />
+          <input id="pf-email" class="input" type="email" placeholder="E-mail" value="vendedor@meumercado.com" />
+          <input id="pf-senha" class="input" type="password" placeholder="Nova senha (opcional)" />
+        </div>
+        <div style="height:12px"></div>
+        <button class="btn green" type="button" onclick="alert('Alterações salvas (mock).')">Salvar</button>
+        <button class="btn ghost" type="button" onclick="location.href='index.html'">Sair</button>
+      </section>
+
+      <!-- Reset de dados -->
+      <section class="section" style="max-width:740px">
+        <div class="section-title">Zerar dados</div>
+        <div class="muted" style="margin-bottom:8px">Apenas para prototipação — limpa informações salvas no navegador.</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn ghost"  onclick="clearStock()">Limpar Estoque</button>
+          <button class="btn ghost"  onclick="clearSales()">Limpar Vendas</button>
+          <button class="btn orange" onclick="clearAll()">Limpar Tudo</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const KEY_STOCK='mm_stock', KEY_SALES='mm_sales';
+
+    function clearStock(){
+      if(confirm('Confirmar limpeza do Estoque?')){
+        localStorage.removeItem(KEY_STOCK);
+        alert('Estoque limpo.');
+      }
+    }
+    function clearSales(){
+      if(confirm('Confirmar limpeza das Vendas?')){
+        localStorage.removeItem(KEY_SALES);
+        alert('Vendas limpas.');
+      }
+    }
+    function clearAll(){
+      if(confirm('Isto limpará todas as chaves deste site. Confirmar?')){
+        localStorage.clear();
+        alert('Dados limpos.');
+      }
+    }
+  </script>
+</body>
+</html>
