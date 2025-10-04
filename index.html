@@ -5,33 +5,136 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Meu Mercado — Login</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    body{
+      background:linear-gradient(135deg,#16a34a 0%,#15803d 100%);
+      display:flex;align-items:center;justify-content:center;
+      height:100vh;margin:0;
+      font-family:Inter,system-ui,sans-serif;
+    }
+    .card-login{
+      width:100%;max-width:600px;
+      background:#fff;border-radius:18px;
+      box-shadow:0 25px 80px rgba(0,0,0,.3);
+      overflow:hidden;
+      animation:fadeIn .4s ease;
+    }
+    @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    header{padding:18px 22px;border-bottom:1px solid #e5e7eb;text-align:center;font-size:22px;font-weight:700;color:#111827}
+    form{display:flex;flex-direction:column;padding:24px;gap:14px}
+    .footer{padding:12px;font-size:13px;color:#6b7280;text-align:center;border-top:1px solid #e5e7eb;background:#fafafa}
+    .input{padding:12px 14px;border:1px solid #d1d5db;border-radius:10px;font-size:15px}
+    .btn{padding:12px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px}
+    .btn.green{background:#16a34a;color:#fff}
+    .btn.green:hover{background:#15803d}
+    .small{font-size:14px;color:#6b7280}
+    a{text-decoration:none;color:#15803d}
+    a:hover{text-decoration:underline}
+    .links{text-align:center;margin-top:6px}
+
+    /* popup */
+    .popup{
+      position:fixed;bottom:20px;left:50%;
+      transform:translateX(-50%) translateY(40px);
+      background:#111827;color:#fff;
+      padding:14px 22px;border-radius:12px;
+      font-size:14px;opacity:0;
+      pointer-events:none;
+      transition:opacity .35s, transform .35s;
+      z-index:100;
+    }
+    .popup.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+
+    /* modal mockado */
+    .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:90;}
+    .backdrop.open{display:flex;}
+    .modal{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:fadeIn .3s ease}
+    .modal h3{margin-top:0}
+    .modal footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+    .btn.ghost{background:#f9fafb;border:1px solid #d1d5db;color:#111827}
+  </style>
 </head>
 <body>
   <main class="center-screen">
     <div class="card-login" aria-labelledby="login-title">
-      <header><h1 id="login-title">Login</h1></header>
+      <header><h1 id="login-title">Acesso ao Sistema</h1></header>
       <div class="body">
-        <form>
+        <form onsubmit="login(event)">
           <label class="small">CPF</label>
-          <input class="input" placeholder="000.000.000-00" />
-
-          <div style="height:10px"></div>
+          <input id="cpf" class="input" placeholder="000.000.000-00" />
 
           <label class="small">Senha</label>
-          <input class="input" type="password" placeholder="••••••" />
+          <input id="senha" class="input" type="password" placeholder="••••••" />
 
-          <div style="height:12px"></div>
-          <button class="btn green" type="button" style="width:100%" onclick="go('home.html')">Entrar</button>
+          <button class="btn green" type="submit">Entrar</button>
 
-          <div class="small" style="margin-top:8px">
-            <a href="#" onclick="toast('Envio de recuperação (mock)');return false;">Esqueci minha senha</a> •
-            <a href="#" onclick="toast('Cadastro via popup (mock)');return false;">Cadastre-se</a>
+          <div class="links small">
+            <a href="#" onclick="openModal('recuperar');return false;">Esqueci minha senha</a> •
+            <a href="#" onclick="openModal('cadastro');return false;">Cadastre-se</a>
           </div>
         </form>
       </div>
       <div class="footer">Protótipo — sem backend</div>
     </div>
   </main>
-  <script src="script.js"></script>
+
+  <!-- POPUP -->
+  <div id="popup" class="popup"></div>
+
+  <!-- MODAL MOCK: RECUPERAR -->
+  <div id="modal-recuperar" class="backdrop">
+    <div class="modal">
+      <h3>Recuperar senha</h3>
+      <p class="small">Enviaremos um link de redefinição de senha para o e-mail cadastrado.</p>
+      <input class="input" placeholder="Digite seu e-mail" />
+      <footer>
+        <button class="btn ghost" onclick="closeModal('recuperar')">Cancelar</button>
+        <button class="btn green" onclick="mockAction('recuperar')">Enviar link</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL MOCK: CADASTRO -->
+  <div id="modal-cadastro" class="backdrop">
+    <div class="modal">
+      <h3>Novo cadastro</h3>
+      <input class="input" placeholder="Nome completo" />
+      <input class="input" placeholder="CPF" />
+      <input class="input" placeholder="E-mail" />
+      <input class="input" type="password" placeholder="Senha" />
+      <footer>
+        <button class="btn ghost" onclick="closeModal('cadastro')">Cancelar</button>
+        <button class="btn green" onclick="mockAction('cadastro')">Cadastrar</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // popup genérico
+    function openPopup(msg){
+      const p=document.getElementById('popup');
+      p.textContent=msg;
+      p.classList.add('show');
+      setTimeout(()=>p.classList.remove('show'),2500);
+    }
+
+    // modais
+    function openModal(k){document.getElementById('modal-'+k).classList.add('open');}
+    function closeModal(k){document.getElementById('modal-'+k).classList.remove('open');}
+
+    // ações simuladas
+    function mockAction(kind){
+      closeModal(kind);
+      if(kind==='recuperar') openPopup('Link de recuperação enviado (mock)');
+      if(kind==='cadastro') openPopup('Cadastro criado com sucesso (mock)');
+    }
+
+    // login
+    function login(e){
+      e.preventDefault();
+      openPopup('Login realizado (mock)');
+      setTimeout(()=>location.href='home.html',800);
+    }
+  </script>
 </body>
 </html>
